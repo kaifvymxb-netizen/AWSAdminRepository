@@ -72,6 +72,10 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub ${NetworkStackName}-WebServer-2
+  
+  BastionHost:
+    Type: AWS::EC2::Instance
+    Properties
 
 
 Outputs:

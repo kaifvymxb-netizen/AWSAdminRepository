@@ -7,6 +7,12 @@ Parameters:
     Type: String
     Default: network
 
+  TrustedIPs:
+    Description: IPs to accept SSH from
+    Type: String
+    Default: "0.0.0.0/0"
+
+
 Resources:
   # VPC
   VPC:
@@ -93,6 +99,17 @@ Resources:
       Tags:
         - Key: Name
           Value: !Sub ${StackName}-ALB-SG
+
+  BastionHostSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: SG for the BastionHost
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 22
+          ToPort: 22
+          CidrIp: !Ref TrustedIPs
 
   WebInstanceSecurityGroup:
     Type: AWS::EC2::SecurityGroup

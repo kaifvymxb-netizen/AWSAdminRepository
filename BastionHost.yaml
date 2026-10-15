@@ -1,0 +1,46 @@
+# Bastion Host Resource - Add to Template #1 or use separately
+# This Bastion Host enables SSH access to the private subnets
+
+BastionHost:
+  Type: AWS::EC2::Instance
+  Properties:
+    ImageId: !Ref CustomAMIId  # Use your custom web server AMI
+    InstanceType: t2.micro
+    VpcId: !ImportValue network-VPCId
+    SubnetId: !ImportValue network-PrtSubnet1  # Public subnet 1 (AZ 1)
+    SecurityGroupIds:
+      - !ImportValue network-WebInstanceSecurityGroup  # Allow SSH from your IP range, or create a dedicated SG
+    KeyName: !Ref KeyPair  # Optional: specify your SSH key pair
+    UserData:
+      Fn: Base64
+      Fn: |
+        #!/bin/bash
+        yum install -y httpd
+        systemctl start httpd
+        systemctl enable httpd
+        echo "Bastion Host Ready" > /var/www/html/index.html
+    Tags:
+      - Key: Name
+        Value: !Sub ${NetworkStackName}-Bastion-Host
+    # Allow SSH access from your IP (customize the CIDR as needed)
+    SecurityGroupIngress:
+      - IpProtocol: tcp
+        FromPort: 22
+        ToPort: 22
+        CidrIp: 203.0.113.0/24  # Replace with your public IP range
+        Description: "Allow SSH access from admin IP"
+
+# Optional: Add a dedicated Bastion Security Group if not using existing Web SG
+# BastionSecurityGroup:
+#   Type: AWS::EC2::SecurityGroup
+#   Properties:
+#     GroupDescription: Allow SSH access from internet
+#     VpcId: !ImportValue network-VPCId
+#     SecurityGroupIngress:
+#       - IpProtocol: tcp
+#         FromPort: 22
+#         ToPort: 22
+#         CidrIp: 203.0.113.0/24  # Your admin IP range
+#     Tags:
+#       - Key: Name
+#         Value: !Sub ${NetworkStackName}-Bastion-SG
