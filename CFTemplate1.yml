@@ -217,3 +217,9 @@ Outputs:
     Value: !Ref WebInstanceSecurityGroup
     Export:
       Name: !Sub ${StackName}-WebInstanceSecurityGroup
+  
+  BastionHostSecurityGroup:
+    Description: SG for BastionHost
+    Value: !Ref BastionHostSecurityGroup
+    Export:
+      Name: !Sub ${StackName}-BastionHostSecurityGroup

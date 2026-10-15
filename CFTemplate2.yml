@@ -33,6 +33,9 @@ Resources:
       Protocol: HTTP
       Port: 80
       VpcId: !ImportValue network-VPCId
+      Targets:
+        - !Ref WebServerInstance1
+        - !Ref WebServerInstance2
 
   # ALB Listener
   ALBListener:
@@ -75,8 +78,17 @@ Resources:
   
   BastionHost:
     Type: AWS::EC2::Instance
-    Properties
-
+    Properties:
+      ImageId: !Ref CustomAMIId
+      InstanceType: t2.micro
+      VpcId: !ImportValue network-VPCId
+      SubnetId: !ImportValue network-PrtSubnet1
+      SecurityGroupIds:
+        - !ImportValue network-BastionHostSecurityGroup
+      Tags:
+        - Key: Name
+          Value: !Sub ${NetworkStackName}-WebServer-2
+  
 
 Outputs:
   ApplicationLoadBalancer:
