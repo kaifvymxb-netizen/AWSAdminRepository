@@ -1,0 +1,66 @@
+Custom Web Server AMI Build Guide
+
+This guide describes how to build a custom AMI to use as the launch template for the web servers in Template #2.
+
+Prerequisites:
+- AWS CLI access or AWS Console access
+- Base Amazon Linux 2 or Ubuntu Server AMI
+
+Steps to Build Custom AMI:
+
+1. Launch an EC2 instance using a base AMI:
+   - Amazon Linux 2: ami-xxxxxxxxxxxxxxxxx (varies by region)
+   - Or Ubuntu Server: ami-xxxxxx (varies by region)
+
+2. Connect to the instance via SSH
+
+3. Install web server and configure:
+   For Amazon Linux 2:
+   ```
+   sudo yum update -y
+   sudo yum install -y httpd
+   sudo systemctl start httpd
+   sudo systemctl enable httpd
+   echo "Welcome to Custom Web Server" | sudo tee /var/www/html/index.html
+   ```
+   
+   For Ubuntu:
+   ```
+   sudo apt update
+   sudo apt install -y apache2
+   sudo systemctl start apache2
+   sudo systemctl enable apache2
+   echo "Welcome to Custom Web Server" | sudo tee /var/www/html/index.html
+   ```
+
+4. (Optional) Configure any additional software, settings, or files needed for your web application
+
+5. Create the AMI:
+   - Go to EC2 Console → Instances
+   - Select your configured instance
+   - Actions → Image and templates → Create image
+   - Or via CLI: `aws ec2 create-image --name "Custom-Web-Server-AMI" --instance-id i-xxxxxx --no-reboot`
+
+6. Note the new AMI ID:
+   - Will be in the format: ami-xxxxxx
+   - Use this AMI ID in CFTemplate2.yml under the CustomAMIId parameter
+
+7. Update CFTemplate2.yml:
+   - Replace the default `ami-custom-placeholder` with your actual AMI ID
+   - Or pass it as a parameter when deploying the stack
+
+Alternative: Use User Data in CloudFormation:
+- The templates include User Data that installs httpd on first boot
+- If you build a minimal AMI with httpd pre-installed, you can simplify the User Data
+- Or keep the User Data approach for automation across regions
+
+Using the AMI in CloudFormation:
+- Template #2 has a CustomAMIId parameter (default: ami-custom-placeholder)
+- Set this parameter to your custom AMI ID when deploying
+- Or override it via the AWS Console or CLI
+
+Example deployment command:
+```
+aws cloudformation deploy \
+  --template-file CFTemplate2.yml \
+  --parameter-overrides NetworkStackName=network CustomAMIId=ami-0abcdef1234567890
