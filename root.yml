@@ -1,0 +1,138 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Root stack - creates the Network and Compute nested stacks. Its only resources are the two child stacks.
+
+# ---------------------------------------------------------------------------
+# [LLM] NESTED STACKS
+# ---------------------------------------------------------------------------
+# The only resources in this template are AWS::CloudFormation::Stack objects
+# ("child" or "nested" stacks). CloudFormation creates the parent stack and,
+# in turn, creates and manages the child stacks as part of the same
+# deployment - one create/update/delete operation for the whole application.
+#
+# How values move between the stacks:
+#   * The parent passes parameters DOWN to a child via the child stack's
+#     `Parameters` property.
+#   * The parent reads a child's Outputs with
+#     !GetAtt <LogicalId>.Outputs.<OutputName>
+#   * A child cannot reference a sibling directly, and no Export/ImportValue
+#     is used because every stack is managed by this single root stack.
+#
+# TEMPLATEURL: this property must be an HTTPS URL to a template object in an
+# S3 bucket in the same Region. The relative paths below are intentional - run
+#     aws cloudformation package --template-file root.yml \
+#         --s3-bucket <bucket> --output-template-file root-packaged.yml
+# to upload both child templates to S3 and rewrite these two values into the
+# real S3 URLs. Then deploy `root-packaged.yml`.
+# ---------------------------------------------------------------------------
+
+Parameters:
+  NamePrefix:
+    Description: Name prefix used for all resource names and tags
+    Type: String
+    Default: network
+    AllowedPattern: '[a-zA-Z][a-zA-Z0-9-]{0,19}'
+    ConstraintDescription: must start with a letter and be 1-20 alphanumeric or hyphen characters
+
+  TrustedIPs:
+    Description: IPs to accept SSH from (passed to the Network stack)
+    Type: String
+    Default: "0.0.0.0/0"
+
+  CustomAMIId:
+    Description: ID of the custom web server AMI to use (passed to the Compute stack)
+    Type: AWS::EC2::Image::Id
+    Default: ami-0481099b0ba5fb747
+
+  KeyPairName:
+    Description: Name of the EC2 key pair for SSH access (passed to the Compute stack)
+    Type: String
+    Default: vockey
+
+  InstanceType:
+    Description: EC2 instance type for the web servers and bastion host
+    Type: String
+    Default: t2.micro
+    AllowedValues:
+      - t2.micro
+      - t3.micro
+      - t3.small
+    ConstraintDescription: must be a valid, permitted instance type
+
+
+Resources:
+  # -------------------------------------------------------------------------
+  # [LLM] Child stack #1 - VPC, subnets, security groups, route tables
+  # -------------------------------------------------------------------------
+  NetworkStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: CFTemplateNetwork.yml
+      TimeoutInMinutes: 20
+      Parameters:
+        NamePrefix: !Ref NamePrefix
+        TrustedIPs: !Ref TrustedIPs
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-network-stack
+
+  # -------------------------------------------------------------------------
+  # [LLM] Child stack #2 - ALB, web servers, bastion host
+  #
+  # DependsOn: NetworkStack guarantees the network resources exist and have
+  # finished creating before this stack starts. The !GetAtt references below
+  # already create an implicit dependency, but the explicit DependsOn makes
+  # the ordering intent clear and stops CloudFormation from attempting the
+  # compute stack in parallel.
+  # -------------------------------------------------------------------------
+  ComputeStack:
+    Type: AWS::CloudFormation::Stack
+    DependsOn: NetworkStack
+    Properties:
+      TemplateURL: CFTemplateCompute.yml
+      TimeoutInMinutes: 30
+      Parameters:
+        NamePrefix: !Ref NamePrefix
+        # [LLM] Network values - read from the Network stack's Outputs
+        VpcId: !GetAtt NetworkStack.Outputs.VPCId
+        PublicSubnet1Id: !GetAtt NetworkStack.Outputs.PublicSubnet1Id
+        PublicSubnet2Id: !GetAtt NetworkStack.Outputs.PublicSubnet2Id
+        PrivateSubnet1Id: !GetAtt NetworkStack.Outputs.PrivateSubnet1Id
+        PrivateSubnet2Id: !GetAtt NetworkStack.Outputs.PrivateSubnet2Id
+        AlbSecurityGroupId: !GetAtt NetworkStack.Outputs.ALBSecurityGroupId
+        WebInstanceSecurityGroupId: !GetAtt NetworkStack.Outputs.WebInstanceSecurityGroupId
+        BastionHostSecurityGroupId: !GetAtt NetworkStack.Outputs.BastionHostSecurityGroupId
+        # [LLM] Compute settings
+        CustomAMIId: !Ref CustomAMIId
+        KeyPairName: !Ref KeyPairName
+        InstanceType: !Ref InstanceType
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-compute-stack
+
+
+Outputs:
+  # [LLM] Surfaced from the child stacks so the website address is visible on the
+  # root stack too.
+  ALBDNSName:
+    Description: DNS address of the Application Load Balancer
+    Value: !GetAtt ComputeStack.Outputs.ALBDNSName
+
+  WebsiteURL:
+    Description: Public URL served by the load balancer
+    Value: !Sub http://${ComputeStack.Outputs.ALBDNSName}
+
+  VpcId:
+    Description: VPC ID
+    Value: !GetAtt NetworkStack.Outputs.VPCId
+
+  BastionHostPublicIp:
+    Description: Public IP address of the Bastion Host (SSH entry point)
+    Value: !GetAtt ComputeStack.Outputs.BastionHostPublicIp
+
+  NetworkStackId:
+    Description: Nested stack ID of the Network stack
+    Value: !Ref NetworkStack
+
+  ComputeStackId:
+    Description: Nested stack ID of the Compute stack
+    Value: !Ref ComputeStack

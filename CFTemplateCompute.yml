@@ -1,0 +1,187 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Compute stack (child of root.yml) - Web Servers, Bastion Host and Application Load Balancer
+
+Parameters:
+  NamePrefix:
+    Description: Name prefix used for resource names and tags
+    Type: String
+    Default: network
+
+  # [LLM] --- Network values injected by the root stack from the Network nested stack ---
+  VpcId:
+    Description: VPC ID (NetworkStack.Outputs.VPCId)
+    Type: AWS::EC2::VPC::Id
+
+  PublicSubnet1Id:
+    Description: Public Subnet 1 ID (NetworkStack.Outputs.PublicSubnet1Id)
+    Type: AWS::EC2::Subnet::Id
+
+  PublicSubnet2Id:
+    Description: Public Subnet 2 ID (NetworkStack.Outputs.PublicSubnet2Id)
+    Type: AWS::EC2::Subnet::Id
+
+  PrivateSubnet1Id:
+    Description: Private Subnet 1 ID (NetworkStack.Outputs.PrivateSubnet1Id)
+    Type: AWS::EC2::Subnet::Id
+
+  PrivateSubnet2Id:
+    Description: Private Subnet 2 ID (NetworkStack.Outputs.PrivateSubnet2Id)
+    Type: AWS::EC2::Subnet::Id
+
+  AlbSecurityGroupId:
+    Description: ALB Security Group ID (NetworkStack.Outputs.ALBSecurityGroupId)
+    Type: AWS::EC2::SecurityGroup::Id
+
+  WebInstanceSecurityGroupId:
+    Description: Web Instance Security Group ID (NetworkStack.Outputs.WebInstanceSecurityGroupId)
+    Type: AWS::EC2::SecurityGroup::Id
+
+  BastionHostSecurityGroupId:
+    Description: Bastion Host Security Group ID (NetworkStack.Outputs.BastionHostSecurityGroupId)
+    Type: AWS::EC2::SecurityGroup::Id
+
+  # [LLM] --- Instance settings ---
+  CustomAMIId:
+    Description: ID of the custom web server AMI to use (e.g., WebServerFrasierVan)
+    Type: AWS::EC2::Image::Id
+    Default: ami-0481099b0ba5fb747
+
+  KeyPairName:
+    Description: Name of the EC2 key pair for SSH access
+    Type: String
+    Default: vockey
+
+  InstanceType:
+    Description: EC2 instance type for the web servers and bastion host
+    Type: String
+    Default: t2.micro
+    AllowedValues:
+      - t2.micro
+      - t3.micro
+      - t3.small
+    ConstraintDescription: must be a valid, permitted instance type
+
+
+Resources:
+  # [LLM] Application Load Balancer - public subnets
+  ApplicationLoadBalancer:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub ${NamePrefix}-ALB
+      Scheme: internet-facing
+      Type: application
+      Subnets:
+        - !Ref PublicSubnet1Id
+        - !Ref PublicSubnet2Id
+      SecurityGroups:
+        - !Ref AlbSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-ALB
+
+  # [LLM] Target Group - web servers in the private subnets
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub ${NamePrefix}-TargetGroup
+      Protocol: HTTP
+      Port: 80
+      VpcId: !Ref VpcId
+      HealthCheckPath: /
+      Targets:
+        - Id: !Ref WebServerInstance1
+          Port: 80
+        - Id: !Ref WebServerInstance2
+          Port: 80
+
+  # ALB Listener
+  ALBListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref ApplicationLoadBalancer
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+  # [LLM] Web Server Instance 1 - private subnet
+  WebServerInstance1:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref CustomAMIId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      SubnetId: !Ref PrivateSubnet1Id
+      SecurityGroupIds:
+        - !Ref WebInstanceSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-WebServer-1
+
+  # [LLM] Web Server Instance 2 - private subnet
+  WebServerInstance2:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref CustomAMIId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      SubnetId: !Ref PrivateSubnet2Id
+      SecurityGroupIds:
+        - !Ref WebInstanceSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-WebServer-2
+
+  # [LLM] Bastion Host - public subnet, reachable over SSH from TrustedIPs
+  BastionHost:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref CustomAMIId
+      InstanceType: !Ref InstanceType
+      KeyName: !Ref KeyPairName
+      NetworkInterfaces:
+        - AssociatePublicIpAddress: true
+          DeviceIndex: '0'
+          SubnetId: !Ref PublicSubnet1Id
+          GroupSet:
+            - !Ref BastionHostSecurityGroupId
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-BastionHost
+
+
+# [LLM] NOTE: no Export blocks - the root stack reads these through
+# !GetAtt ComputeStack.Outputs.<Name>.
+Outputs:
+  ALBDNSName:
+    Description: DNS address of the Application Load Balancer
+    Value: !GetAtt ApplicationLoadBalancer.DNSName
+
+  ALBUrl:
+    Description: Public URL served by the load balancer
+    Value: !Sub http://${ApplicationLoadBalancer.DNSName}
+
+  ApplicationLoadBalancer:
+    Description: ARN of the Application Load Balancer
+    Value: !Ref ApplicationLoadBalancer
+
+  TargetGroup:
+    Description: ARN of the target group
+    Value: !Ref TargetGroup
+
+  WebServerInstance1:
+    Description: Web Server 1 Instance ID
+    Value: !Ref WebServerInstance1
+
+  WebServerInstance2:
+    Description: Web Server 2 Instance ID
+    Value: !Ref WebServerInstance2
+
+  BastionHost:
+    Description: Bastion Host Instance ID
+    Value: !Ref BastionHost
+
+  BastionHostPublicIp:
+    Description: Public IP address of the Bastion Host
+    Value: !GetAtt BastionHost.PublicIp

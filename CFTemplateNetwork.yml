@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Deploy VPC, Subnets, Security Groups and Route Tables for Production Website - Network Stack
+Description: Network stack (child of root.yml) - VPC, Subnets, Security Groups and Route Tables
 
 Parameters:
-  StackName:
-    Description: Name prefix for the stack (used for export naming)
+  NamePrefix:
+    Description: Name prefix used for resource names and tags
     Type: String
     Default: network
 
@@ -22,7 +22,7 @@ Resources:
       EnableDnsHostnames: true
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-VPC
+          Value: !Sub ${NamePrefix}-VPC
 
   # Internet Gateway
   InternetGateway:
@@ -30,7 +30,7 @@ Resources:
     Properties:
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-IGW
+          Value: !Sub ${NamePrefix}-IGW
 
   AttachGateway:
     Type: AWS::EC2::VPCGatewayAttachment
@@ -40,7 +40,7 @@ Resources:
 
   # Subnets - 2 Availability Zones
   # AZs will be automatically selected via Fn::GetAZs
-  
+
   PublicSubnet1:
     Type: AWS::EC2::Subnet
     Properties:
@@ -49,7 +49,7 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs '']
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Public-Subnet-1
+          Value: !Sub ${NamePrefix}-Public-Subnet-1
 
   PublicSubnet2:
     Type: AWS::EC2::Subnet
@@ -59,7 +59,7 @@ Resources:
       AvailabilityZone: !Select [1, !GetAZs '']
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Public-Subnet-2
+          Value: !Sub ${NamePrefix}-Public-Subnet-2
 
   PrivateSubnet1:
     Type: AWS::EC2::Subnet
@@ -69,7 +69,7 @@ Resources:
       AvailabilityZone: !Select [0, !GetAZs '']
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Private-Subnet-1
+          Value: !Sub ${NamePrefix}-Private-Subnet-1
 
   PrivateSubnet2:
     Type: AWS::EC2::Subnet
@@ -79,7 +79,7 @@ Resources:
       AvailabilityZone: !Select [1, !GetAZs '']
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Private-Subnet-2
+          Value: !Sub ${NamePrefix}-Private-Subnet-2
 
   # Security Groups
   ALBSecurityGroup:
@@ -98,7 +98,7 @@ Resources:
           CidrIp: 0.0.0.0/0
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-ALB-SG
+          Value: !Sub ${NamePrefix}-ALB-SG
 
   BastionHostSecurityGroup:
     Type: AWS::EC2::SecurityGroup
@@ -110,11 +110,14 @@ Resources:
           FromPort: 22
           ToPort: 22
           CidrIp: !Ref TrustedIPs
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-BastionHost-SG
 
   WebInstanceSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: Allow web traffic from ALB
+      GroupDescription: Allow web traffic from ALB and SSH from BastionHost
       VpcId: !Ref VPC
       SecurityGroupIngress:
         - IpProtocol: tcp
@@ -123,7 +126,16 @@ Resources:
           SourceSecurityGroupId: !Ref ALBSecurityGroup
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Web-SG
+          Value: !Sub ${NamePrefix}-Web-SG
+
+  BastionSSHRule:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref WebInstanceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 22
+      ToPort: 22
+      SourceSecurityGroupId: !Ref BastionHostSecurityGroup
 
   # Route Tables
   PublicRouteTable:
@@ -132,7 +144,7 @@ Resources:
       VpcId: !Ref VPC
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Public-Route-Table
+          Value: !Sub ${NamePrefix}-Public-Route-Table
 
   PrivateRouteTable:
     Type: AWS::EC2::RouteTable
@@ -140,11 +152,12 @@ Resources:
       VpcId: !Ref VPC
       Tags:
         - Key: Name
-          Value: !Sub ${StackName}-Private-Route-Table
+          Value: !Sub ${NamePrefix}-Private-Route-Table
 
   # Public Route - to Internet Gateway
   PublicRoute:
     Type: AWS::EC2::Route
+    DependsOn: AttachGateway
     Properties:
       RouteTableId: !Ref PublicRouteTable
       DestinationCidrBlock: 0.0.0.0/0
@@ -175,51 +188,39 @@ Resources:
       SubnetId: !Ref PrivateSubnet2
       RouteTableId: !Ref PrivateRouteTable
 
+
+# [LLM] NOTE: no Export blocks - the root stack reads these through
+# !GetAtt NetworkStack.Outputs.<Name> and passes them to the compute stack
+# as parameters. Exports are only needed when stacks are deployed separately.
 Outputs:
-  VPC:
+  VPCId:
     Description: VPC ID
     Value: !Ref VPC
-    Export:
-      Name: !Sub ${StackName}-VPCId
 
-  PublicSubnet1:
+  PublicSubnet1Id:
     Description: Public Subnet 1 ID
     Value: !Ref PublicSubnet1
-    Export:
-      Name: !Sub ${StackName}-PrtSubnet1
 
-  PublicSubnet2:
+  PublicSubnet2Id:
     Description: Public Subnet 2 ID
     Value: !Ref PublicSubnet2
-    Export:
-      Name: !Sub ${StackName}-PrtSubnet2
 
-  PrivateSubnet1:
+  PrivateSubnet1Id:
     Description: Private Subnet 1 ID
     Value: !Ref PrivateSubnet1
-    Export:
-      Name: !Sub ${StackName}-PvtSubnet1
 
-  PrivateSubnet2:
+  PrivateSubnet2Id:
     Description: Private Subnet 2 ID
     Value: !Ref PrivateSubnet2
-    Export:
-      Name: !Sub ${StackName}-PvtSubnet2
 
-  ALBSecurityGroup:
+  ALBSecurityGroupId:
     Description: ALB Security Group ID
     Value: !Ref ALBSecurityGroup
-    Export:
-      Name: !Sub ${StackName}-ALBSecurityGroup
 
-  WebInstanceSecurityGroup:
+  WebInstanceSecurityGroupId:
     Description: Web Instance Security Group ID
     Value: !Ref WebInstanceSecurityGroup
-    Export:
-      Name: !Sub ${StackName}-WebInstanceSecurityGroup
-  
-  BastionHostSecurityGroup:
+
+  BastionHostSecurityGroupId:
     Description: SG for BastionHost
     Value: !Ref BastionHostSecurityGroup
-    Export:
-      Name: !Sub ${StackName}-BastionHostSecurityGroup

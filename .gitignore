@@ -1,0 +1,14 @@
+# --- secrets: never commit key material ---
+Keys/
+*.pem
+*.key
+*.ppk
+.aws/
+
+# --- generated build artifacts ---
+root-packaged.yml
+
+# --- tooling caches ---
+.schema-cache/
+__pycache__/
+*.pyc
