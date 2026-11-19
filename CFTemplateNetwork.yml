@@ -38,6 +38,29 @@ Resources:
       VpcId: !Ref VPC
       InternetGatewayId: !Ref InternetGateway
 
+  # [LLM] NAT Gateway - one, in PublicSubnet1, shared by both private subnets.
+  # It sits in a single AZ, so if that AZ fails outbound access from both
+  # private subnets stops. A NAT Gateway per AZ would remove that single point
+  # of failure at roughly double the hourly cost.
+  NatGatewayEIP:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-NatGateway-EIP
+
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    # The IGW must be attached to the VPC before the NAT Gateway can route
+    DependsOn: AttachGateway
+    Properties:
+      AllocationId: !GetAtt NatGatewayEIP.AllocationId
+      SubnetId: !Ref PublicSubnet1
+      Tags:
+        - Key: Name
+          Value: !Sub ${NamePrefix}-NatGateway
+
   # Subnets - 2 Availability Zones
   # AZs will be automatically selected via Fn::GetAZs
 
@@ -163,6 +186,17 @@ Resources:
       DestinationCidrBlock: 0.0.0.0/0
       GatewayId: !Ref InternetGateway
 
+  # [LLM] Private Route - to the shared NAT Gateway
+  # Both private subnets are associated with PrivateRouteTable below, so this
+  # one route gives both of them outbound-only internet access.
+  PrivateRoute:
+    Type: AWS::EC2::Route
+    DependsOn: NatGateway
+    Properties:
+      RouteTableId: !Ref PrivateRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+
   # Subnet Route Table Associations
   PublicSubnetRouteTableAssociation1:
     Type: AWS::EC2::SubnetRouteTableAssociation
@@ -212,6 +246,14 @@ Outputs:
   PrivateSubnet2Id:
     Description: Private Subnet 2 ID
     Value: !Ref PrivateSubnet2
+
+  NatGatewayId:
+    Description: NAT Gateway ID (shared egress for both private subnets)
+    Value: !Ref NatGateway
+
+  NatGatewayPublicIp:
+    Description: Public IP of the NAT Gateway (source address for egress traffic)
+    Value: !Ref NatGatewayEIP
 
   ALBSecurityGroupId:
     Description: ALB Security Group ID
