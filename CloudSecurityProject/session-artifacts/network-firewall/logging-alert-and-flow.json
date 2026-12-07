@@ -1,0 +1,3 @@
+{"LogDestinationConfigs":[
+ {"LogDestinationType":"CloudWatchLogs","LogDestination":{"logGroup":"NetworkFirewallVPCLogs"},"LogType":"ALERT"},
+ {"LogDestinationType":"CloudWatchLogs","LogDestination":{"logGroup":"NetworkFirewallVPCLogs"},"LogType":"FLOW"}]}

@@ -1,0 +1,43 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowListedPrincipalsFullS3Access",
+      "Effect": "Allow",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::data-bucket-04fdce1e021df5d2d",
+        "arn:aws:s3:::data-bucket-04fdce1e021df5d2d/*"
+      ],
+      "Condition": {
+        "ArnEquals": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::730335520793:role/voclabs",
+            "arn:aws:iam::730335520793:user/paulo",
+            "arn:aws:iam::730335520793:user/sofia"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "DenyAllOtherPrincipals",
+      "Effect": "Deny",
+      "Principal": "*",
+      "Action": "s3:*",
+      "Resource": [
+        "arn:aws:s3:::data-bucket-04fdce1e021df5d2d",
+        "arn:aws:s3:::data-bucket-04fdce1e021df5d2d/*"
+      ],
+      "Condition": {
+        "ArnNotEquals": {
+          "aws:PrincipalArn": [
+            "arn:aws:iam::730335520793:role/voclabs",
+            "arn:aws:iam::730335520793:user/paulo",
+            "arn:aws:iam::730335520793:user/sofia"
+          ]
+        }
+      }
+    }
+  ]
+}

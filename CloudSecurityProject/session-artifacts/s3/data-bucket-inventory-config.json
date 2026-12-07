@@ -1,0 +1,14 @@
+{
+  "Destination": {
+    "S3BucketDestination": {
+      "AccountId": "730335520793",
+      "Bucket": "arn:aws:s3:::s3-inventory-04fdce1e021df5d2d",
+      "Format": "Parquet"
+    }
+  },
+  "IsEnabled": true,
+  "Id": "Inventory",
+  "IncludedObjectVersions": "All",
+  "OptionalFields": ["Size", "LastModifiedDate", "StorageClass", "ETag", "IsMultipartUploaded", "EncryptionStatus"],
+  "Schedule": {"Frequency": "Weekly"}
+}

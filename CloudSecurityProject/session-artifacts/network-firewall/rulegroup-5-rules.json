@@ -1,0 +1,5 @@
+{
+  "RulesSource": {
+    "RulesString": "drop tcp any any -> any 8080 (msg:\"Drop HTTP 8080\"; sid:1; rev:1;)\npass tcp any any -> any 80 (msg:\"Pass HTTP 80\"; sid:2; rev:1;)\npass tcp any any -> any 22 (msg:\"Pass SSH 22\"; sid:3; rev:1;)\npass tcp any any -> any 443 (msg:\"Pass HTTPS 443\"; sid:4; rev:1;)\npass icmp any any -> any any (msg:\"Pass ICMP\"; sid:5; rev:1;)\n"
+  }
+}

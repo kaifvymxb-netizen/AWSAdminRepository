@@ -1,0 +1,1 @@
+{"NetworkAclId":"acl-00dc588b3eb364444","RuleNumber":100,"Protocol":"-1","RuleAction":"deny","Egress":false,"CidrBlock":"0.0.0.0/0"}

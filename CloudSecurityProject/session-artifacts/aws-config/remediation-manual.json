@@ -1,0 +1,58 @@
+[
+  {
+    "ConfigRuleName": "s3-bucket-logging-enabled",
+    "TargetType": "SSM_DOCUMENT",
+    "Parameters": {
+      "BucketName": {
+        "ResourceValue": {
+          "Value": "RESOURCE_ID"
+        }
+      },
+      "GrantedPermission": {
+        "StaticValue": {
+          "Values": [
+            "FULL_CONTROL"
+          ]
+        }
+      },
+      "GranteeType": {
+        "StaticValue": {
+          "Values": [
+            "CanonicalUser"
+          ]
+        }
+      },
+      "TargetBucket": {
+        "StaticValue": {
+          "Values": [
+            "s3-objects-access-log-04fdce1e021df5d2d"
+          ]
+        }
+      },
+      "GranteeId": {
+        "StaticValue": {
+          "Values": [
+            "4accc224875559ba9e69b8254f55a4e451b724ad365b94be1f47a85833730369"
+          ]
+        }
+      },
+      "AutomationAssumeRole": {
+        "StaticValue": {
+          "Values": [
+            "arn:aws:iam::730335520793:role/SSMAutomationRole"
+          ]
+        }
+      }
+    },
+    "Automatic": false,
+    "MaximumAutomaticAttempts": 3,
+    "RetryAttemptSeconds": 60,
+    "ExecutionControls": {
+      "SsmControls": {
+        "ConcurrentExecutionRatePercentage": 10,
+        "ErrorPercentage": 10
+      }
+    },
+    "TargetId": "AWS-ConfigureS3BucketLogging"
+  }
+]

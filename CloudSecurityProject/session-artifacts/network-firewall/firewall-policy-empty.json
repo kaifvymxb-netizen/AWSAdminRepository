@@ -1,0 +1,4 @@
+{
+  "StatelessDefaultActions": ["aws:forward_to_sfe"],
+  "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"]
+}

@@ -1,0 +1,9 @@
+{
+  "StatelessDefaultActions": ["aws:forward_to_sfe"],
+  "StatelessFragmentDefaultActions": ["aws:forward_to_sfe"],
+  "StatefulRuleGroupReferences": [
+    {
+      "ResourceArn": "arn:aws:network-firewall:us-east-1:730335520793:stateful-rulegroup/NetworkFirewallVPCRuleGroup"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "LoggingEnabled": {
+    "TargetBucket": "s3-objects-access-log-04fdce1e021df5d2d",
+    "TargetPrefix": "data-bucket/"
+  }
+}
