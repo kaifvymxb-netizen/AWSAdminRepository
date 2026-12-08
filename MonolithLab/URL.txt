@@ -1,0 +1,9 @@
+739919010868.dkr.ecr.us-east-1.amazonaws.com/mb-repo:latest
+
+http://mb-load-balancer-479970630.us-east-1.elb.amazonaws.com/
+
+739919010868.dkr.ecr.us-east-1.amazonaws.com/mb-users-repo:latest
+
+739919010868.dkr.ecr.us-east-1.amazonaws.com/mb-threads-repo:latest
+
+739919010868.dkr.ecr.us-east-1.amazonaws.com/mb-posts-repo:latest
